@@ -1,0 +1,124 @@
+from datetime import date
+
+import numpy as np
+import streamlit as st
+
+from core.reports import csv_bytes, distance_plot, summary, workbook
+from core.ui import table, trend
+
+state = st.session_state
+book = state.book
+st.title("Reports", anchor=False)
+st.caption("Review attendance records and export the filtered register.")
+with st.container(horizontal=True, vertical_alignment="bottom"):
+    period = st.segmented_control(
+        "Period", ["Day", "Month", "All"], required=True, default="Day", key="period", size="large"
+    )
+    prefix = ""
+    if period == "Day":
+        day = st.date_input("Class date", value=date.today(), width=180)
+        prefix = day.isoformat()
+    elif period == "Month":
+        months = sorted(
+            {day[:7] for day in book.records().Date} | {date.today().strftime("%Y-%m")}, reverse=True
+        )
+        prefix = st.selectbox("Month", months, width=150)
+    rows = book.records(prefix)
+    lesson = st.selectbox(
+        "Lesson", sorted(rows.Lesson.unique()), index=None, placeholder="All lessons", width=220
+    )
+    if lesson is not None:
+        rows = rows[rows.Lesson == lesson]
+    names = dict(zip(rows.Roll, rows.Student))
+    roll = st.selectbox(
+        "Student",
+        list(names),
+        index=None,
+        format_func=lambda r: f"{names[r]} · {r}",
+        placeholder="All students",
+        width=235,
+    )
+    if roll is not None:
+        rows = rows[rows.Roll == roll]
+if rows.empty:
+    st.info("No attendance records for this selection. Try another date or choose All.")
+    st.stop()
+
+totals = summary(rows)
+present = int(rows.Status.eq("Present").sum())
+with st.grid(4):
+    st.metric(
+        "Lessons",
+        len(rows[["Date", "Lesson"]].drop_duplicates()),
+        icon=":material/calendar_month:",
+        border=True,
+    )
+    st.metric("Check-ins", present, icon=":material/check_circle:", border=True)
+    st.metric(
+        "Waiting today", int(rows.Status.eq("Waiting").sum()), icon=":material/schedule:", border=True
+    )
+    st.metric(
+        "Attendance so far", f"{present / len(rows):.1%}", icon=":material/query_stats:", border=True
+    )
+
+with st.container(horizontal=True, vertical_alignment="center"):
+    view = st.segmented_control(
+        "View",
+        ["Register", "By student", "Trends"],
+        default="Register",
+        required=True,
+        label_visibility="collapsed",
+        key="view",
+    )
+    filename = ("demo" if state.demo else "class") + "-" + (prefix or "all")
+    st.download_button(
+        "CSV",
+        csv_bytes(rows),
+        filename + ".csv",
+        "text/csv",
+        icon=":material/download:",
+        on_click="ignore",
+    )
+    st.download_button(
+        "Excel workbook",
+        workbook(rows),
+        filename + ".xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        icon=":material/download:",
+        type="primary",
+        on_click="ignore",
+    )
+
+if view == "Register":
+    table(rows)
+elif view == "By student":
+    st.dataframe(
+        totals,
+        hide_index=True,
+        column_config={
+            "Rate": st.column_config.ProgressColumn(
+                "Attendance", format="%.1f%%", min_value=0, max_value=100
+            )
+        },
+        alt="Students ordered from lowest to highest attendance",
+    )
+    st.caption(f"{(totals.Rate < 75).sum()} students below the 75% review line.")
+else:
+    with st.card("Check-ins by date", icon=":material/bar_chart:"):
+        trend(rows)
+    values = rows.Distance.dropna().to_numpy(dtype=float)
+    if values.size:
+        with st.card("Accepted face matches", icon=":material/insights:"):
+            st.caption(
+                f"Mean distance {np.mean(values):.3f}   ·   Standard deviation {np.std(values):.3f}   ·   Range {values.min():.3f} to {values.max():.3f}"
+            )
+            st.pyplot(
+                distance_plot(values),
+                alt="Distribution of distances for accepted face checks, excluding manual marks",
+            )
+    else:
+        st.caption("Scan a face to see distance statistics. Manual entries have no distance.")
+st.caption(
+    "Each roster place counts once per lesson. Waiting counts toward the total and becomes absent the next day."
+)
+st.caption("CSV contains the filtered register. Excel also includes summaries by student and date.")

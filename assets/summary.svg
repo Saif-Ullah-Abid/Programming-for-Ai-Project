@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="190" viewBox="0 0 1100 190">
+ <defs>
+  <linearGradient id="bg"><stop stop-color="#1B2E6B"/><stop offset=".56" stop-color="#364cc8"/><stop offset="1" stop-color="#5669ef"/></linearGradient>
+  <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="white" opacity=".2"/></pattern>
+  <clipPath id="edges"><rect width="1100" height="190" rx="21"/></clipPath>
+  <path id="arc" d="M470 220 Q670 -50 885 120 T1200 15" stroke="#c7d2ff" fill="none" stroke-width="1.2"/>
+  <g id="lines"><use href="#arc"/><use href="#arc" y="7"/><use href="#arc" y="14"/><use href="#arc" y="21"/><use href="#arc" y="28"/></g>
+ </defs>
+ <g clip-path="url(#edges)">
+  <rect width="1100" height="190" fill="url(#bg)"/>
+  <rect x="710" width="390" height="190" fill="url(#dots)"/>
+  <g opacity=".23"><use href="#lines"/><use href="#lines" y="35"/><use href="#lines" y="70"/><use href="#lines" y="105"/>
+   <g transform="translate(1630 246) rotate(180)"><use href="#lines"/><use href="#lines" y="35"/><use href="#lines" y="70"/></g>
+  </g>
+ </g>
+ <g font-family="Arial, sans-serif" fill="white">
+  <g font-weight="bold" font-size="16" letter-spacing="2.2" fill="#dbe4ff">
+   <text x="39" y="52">ATTENDANCE</text><text x="331" y="52">PRESENT</text><text x="556" y="52">WAITING</text>
+  </g>
+  <path d="M289 41V149M512 41V149" stroke="#adbeff" opacity=".4"/>
+  <g font-weight="bold" font-size="72" letter-spacing="-3">
+   <text x="35" y="135">{{rate}}%</text><text x="326" y="135">{{present}}</text><text x="552" y="135">{{waiting}}</text>
+  </g>
+  <g transform="translate(953 95)">
+   <circle r="70" fill="#233ba4" stroke="#7688ff" stroke-width="12"/>
+   <circle r="70" fill="none" stroke="#8bf2d6" stroke-width="12" stroke-linecap="round" transform="rotate(-90)" pathLength="100" stroke-dasharray="{{rate}} 100"/>
+   <text text-anchor="middle" y="5" font-size="38" font-weight="bold">{{total}}</text>
+   <text text-anchor="middle" y="29" font-size="12" font-weight="bold" letter-spacing="2.2">ON ROLL</text>
+  </g>
+ </g>
+</svg>

@@ -1,0 +1,102 @@
+"""All inputs use RGB. The webcam converts its BGR frames before calling scan."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+import cv2
+import face_recognition as fr
+import numpy as np
+from PIL import Image, ImageOps
+from sklearn.metrics.pairwise import euclidean_distances
+
+
+def read_photo(file):
+    try:
+        with Image.open(file) as image:
+            if min(image.size) < 60:
+                raise ValueError("Choose a larger, clearer photo.")
+            if image.width * image.height > 24000000:
+                raise ValueError("Choose a photo of 24 megapixels or less.")
+            return np.array(ImageOps.exif_transpose(image).convert("RGB"))
+    except (OSError, Image.DecompressionBombError) as error:
+        raise ValueError("Please choose a readable JPG or PNG image.") from error
+
+
+def resize(rgb, limit=840):
+    height, width = rgb.shape[:2]
+    if max(width, height) <= limit:
+        return np.ascontiguousarray(rgb)
+    scale = limit / max(width, height)
+    return cv2.resize(rgb, (max(1, round(width * scale)), max(1, round(height * scale))))
+
+
+def detect(rgb):
+    # HOG locates each face. ResNet then describes each crop with 128 numbers.
+    boxes = sorted(fr.face_locations(rgb, model="hog"), key=lambda box: box[3])
+    return list(zip(boxes, fr.face_encodings(rgb, boxes)))
+
+
+def enroll(rgb):
+    image = resize(rgb)
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    if min(gray.shape) < 160 or not 45 <= gray.mean() <= 225:
+        raise ValueError("Use a larger portrait with even lighting.")
+    if cv2.Laplacian(gray, cv2.CV_64F).var() < 18:
+        raise ValueError("The portrait looks blurred. Hold still and try again.")
+    faces = detect(image)
+    if len(faces) != 1:
+        raise ValueError(f"Found {len(faces)} faces. Use a portrait of one student.")
+    return faces[0][1]
+
+
+def nearest(faces, vector, threshold):
+    """Find the shortest Euclidean distance. An empty roster cannot match."""
+    if not faces:
+        return None, None
+    references = np.array([face[2] for face in faces])
+    distances = euclidean_distances(references, vector.reshape(1, 128)).ravel()
+    best = int(np.argmin(distances))
+    distance = float(distances[best])
+    if distance > threshold:
+        return None, distance
+    return faces[best], distance
+
+
+@dataclass
+class Result:
+    name: str
+    status: str
+    distance: float | None
+
+
+def draw(image, box, result):
+    top, right, bottom, left = box
+    color = (69, 240, 182) if result.status != "Unknown" else (255, 192, 79)
+    cv2.rectangle(image, (left, top), (right, bottom), color, 2)
+    # Keep the caption inside the frame, even for the rightmost face.
+    text = result.name[:18]
+    font = cv2.FONT_HERSHEY_DUPLEX
+    width = cv2.getTextSize(text, font, 0.57, 1)[0][0] + 18
+    x = max(0, min(left, image.shape[1] - width))
+    y = max(0, min(bottom, image.shape[0] - 29))
+    cv2.rectangle(image, (x, y), (x + width, y + 29), color, -1)
+    cv2.putText(image, text, (x + 8, y + 20), font, 0.57, (14, 28, 54), 1, cv2.LINE_AA)
+
+
+def scan(rgb, register, lesson, threshold=0.52, cooldown=30, *, live=False):
+    """Use the same attendance rules for the webcam, upload and demo."""
+    image = resize(rgb, 560 if live else 840).copy()
+    now = datetime.now()
+    faces = register.faces()
+    results = []
+    for box, vector in detect(image):
+        match, distance = nearest(faces, vector, threshold)
+        if match is None:
+            result = Result("Unknown", "Unknown", distance)
+        else:
+            roll, name, _ = match
+            status = register.mark(roll, lesson, now, distance, cooldown)
+            result = Result(name, status, distance)
+        draw(image, box, result)
+        results.append(result)
+    return image, results

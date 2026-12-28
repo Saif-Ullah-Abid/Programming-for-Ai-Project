@@ -1,0 +1,19 @@
+data/
+*.db*
+*.sqlite*
+*.xlsx
+*.csv
+.streamlit/secrets.toml
+.env*
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+.vscode/
+.idea/
+
+# Optional local input for the sample group
+assets/visitor.jpg

@@ -1,0 +1,13 @@
+# Install CMake and a C++ compiler before building dlib from source.
+setuptools<82
+dlib>=19.24
+face-recognition==1.3.0
+face-recognition-models==0.3.0
+opencv-python>=4.8
+Pillow>=10
+numpy>=1.26
+scikit-learn>=1.3
+pandas>=2.1
+matplotlib>=3.8
+openpyxl>=3.1
+streamlit==1.69.0
