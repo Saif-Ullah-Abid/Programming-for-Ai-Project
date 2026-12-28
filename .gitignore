@@ -15,5 +15,6 @@ __pycache__/
 .vscode/
 .idea/
 
-# Optional local input for the sample group
+# Keep optional demo photos on this computer.
+assets/group.png
 assets/visitor.jpg

@@ -3,9 +3,6 @@
 from datetime import date, datetime, time, timedelta
 from random import Random
 
-import numpy as np
-from PIL import Image, ImageOps
-
 from core.register import DEFAULT_LESSON, ROOT, Register, Student
 from core.vision import enroll, read_photo
 
@@ -26,19 +23,11 @@ NAMES = [
 
 
 def photos():
-    # The top row contains two portraits. The second row is a separate group shot.
+    # Only the two top portraits are enrolled. The group is one image to scan.
     sheet = read_photo(ROOT / "assets/class.png")
     mid = len(sheet) // 2
-    group = sheet[mid:]
-    visitor = ROOT / "assets/visitor.jpg"
-    if visitor.is_file():
-        # Show the visitor separately in the right third. Only the two top portraits are enrolled.
-        height, width = group.shape[:2]
-        panel_width = width // 3
-        portrait = Image.fromarray(read_photo(visitor))
-        panel = ImageOps.fit(portrait, (panel_width, height), centering=(0.5, 0.9))
-        group = np.hstack((group[:, :-panel_width], np.asarray(panel)))
-        group[:, -panel_width : -panel_width + 5] = 255
+    local_group = ROOT / "assets/group.png"
+    group = read_photo(local_group) if local_group.is_file() else sheet[mid:]
     return sheet[:mid, :mid], sheet[:mid, mid:], group
 
 

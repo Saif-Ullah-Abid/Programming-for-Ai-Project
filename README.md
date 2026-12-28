@@ -30,7 +30,7 @@ If the installation tries to compile dlib, allow several minutes. Check `cmake -
 5. In **Match lab**, try 0.20, 0.52 and 0.65. Watch the visitor's label. This experiment never writes to SQLite.
 6. **Reset demo** restores the fictional roster. Refreshing the tab also starts a new demo session.
 
-The sample covers today and the preceding ten days. Only two sample students have reference portraits. The rest have simulated manual entries. The public sample uses fictional portraits in `assets/class.png`. If a local `assets/visitor.jpg` is present, it fills the visitor panel. The visitor is never added to the roster.
+The sample covers today and the preceding ten days. Only two sample students have reference portraits. The rest have simulated manual entries. The top half of `assets/class.png` holds the two reference portraits. The scanner and Match lab use a single group image from `assets/group.png` when available, or the bottom half of `assets/class.png` otherwise. The visitor is never added to the roster.
 
 ## Take attendance for your class
 
