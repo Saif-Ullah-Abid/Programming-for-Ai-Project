@@ -9,7 +9,9 @@ from openpyxl.utils import get_column_letter
 
 
 def summary(rows):
+    # Give each check-in 1 and each waiting or absent row 0.
     totals = rows.assign(Present=rows.Status.eq("Present").astype(int))
+    # For each student, sum adds the 1s and size counts all eligible lessons.
     result = totals.groupby(["Roll", "Student"], as_index=False).agg(
         Present=("Present", "sum"), Lessons=("Lesson", "size")
     )
@@ -18,6 +20,7 @@ def summary(rows):
 
 
 def daily(rows):
+    # Group the same records by date for the chart and the By day sheet.
     return (
         rows.assign(Present=rows.Status.eq("Present").astype(int))
         .groupby("Date", as_index=False)
@@ -41,6 +44,7 @@ def csv_bytes(rows):
 
 
 def workbook(rows):
+    # Build the three sheets in memory so the browser can download one Excel file.
     file = BytesIO()
     with pd.ExcelWriter(file, engine="openpyxl") as writer:
         for title, data in [("Register", rows), ("By student", summary(rows)), ("By day", daily(rows))]:

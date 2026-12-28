@@ -8,6 +8,7 @@ state = st.session_state
 book = state.book
 today = date.today()
 roster = book.students()
+# The chart uses the full lesson history. The counters use just today's rows.
 history = book.records(lesson=state.lesson)
 rows = history[history.Date == today.isoformat()]
 present = rows[rows.Status == "Present"]
@@ -42,6 +43,7 @@ with right.card("Recent arrivals", icon=":material/schedule:", caption="Today  Â
     if present.empty:
         st.caption("Check-ins will appear here as students arrive.")
 
+# The ~ reverses the test, keeping students whose rolls are missing from today's check-ins.
 waiting = roster[~roster.roll.isin(present.Roll)]
 with st.card(f"Waiting for check-in   Â·   {len(waiting)}", icon=":material/group:"):
     if waiting.empty:

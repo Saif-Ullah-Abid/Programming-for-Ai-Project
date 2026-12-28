@@ -17,12 +17,14 @@ def read_photo(file):
                 raise ValueError("Choose a larger, clearer photo.")
             if image.width * image.height > 24000000:
                 raise ValueError("Choose a photo of 24 megapixels or less.")
+            # Apply the phone's rotation before turning the picture into an array of RGB pixels.
             return np.array(ImageOps.exif_transpose(image).convert("RGB"))
     except (OSError, Image.DecompressionBombError) as error:
         raise ValueError("Please choose a readable JPG or PNG image.") from error
 
 
 def resize(rgb, limit=840):
+    # Scale both sides by the same amount so faces keep their shape.
     height, width = rgb.shape[:2]
     if max(width, height) <= limit:
         return np.ascontiguousarray(rgb)
@@ -32,15 +34,18 @@ def resize(rgb, limit=840):
 
 def detect(rgb):
     # HOG locates each face. ResNet then describes each crop with 128 numbers.
+    # A box is (top, right, bottom, left). Sort by its left edge to match the photo order.
     boxes = sorted(fr.face_locations(rgb, model="hog"), key=lambda box: box[3])
     return list(zip(boxes, fr.face_encodings(rgb, boxes)))
 
 
 def enroll(rgb):
+    # A reference portrait must contain exactly one clear face.
     image = resize(rgb)
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     if min(gray.shape) < 160 or not 45 <= gray.mean() <= 225:
         raise ValueError("Use a larger portrait with even lighting.")
+    # A blurred portrait has few sharp edges, so its Laplacian varies very little.
     if cv2.Laplacian(gray, cv2.CV_64F).var() < 18:
         raise ValueError("The portrait looks blurred. Hold still and try again.")
     faces = detect(image)
@@ -53,10 +58,14 @@ def nearest(faces, vector, threshold):
     """Find the shortest Euclidean distance. An empty roster cannot match."""
     if not faces:
         return None, None
+    # Each stored face is (roll, name, vector). Compare only the 128 numbers in each vector.
     references = np.array([face[2] for face in faces])
+    # Compare one new face with all stored faces. This gives one distance per student.
     distances = euclidean_distances(references, vector.reshape(1, 128)).ravel()
+    # argmin gives the position of the smallest distance. Use it to find the student.
     best = int(np.argmin(distances))
     distance = float(distances[best])
+    # Even the closest student can be too far away. Keep the distance for the screen.
     if distance > threshold:
         return None, distance
     return faces[best], distance
@@ -64,6 +73,7 @@ def nearest(faces, vector, threshold):
 
 @dataclass
 class Result:
+    # One result supplies both the label on the photo and the details beside it.
     name: str
     status: str
     distance: float | None
@@ -85,12 +95,14 @@ def draw(image, box, result):
 
 def scan(rgb, register, lesson, threshold=0.52, cooldown=30, *, live=False):
     """Use the same attendance rules for the webcam, upload and demo."""
+    # Smaller frames reduce the work for a running webcam. Draw labels on a copy.
     image = resize(rgb, 560 if live else 840).copy()
     now = datetime.now()
     faces = register.faces()
     results = []
     for box, vector in detect(image):
         match, distance = nearest(faces, vector, threshold)
+        # An unknown face still gets a label. Only a recognised roll reaches mark().
         if match is None:
             result = Result("Unknown", "Unknown", distance)
         else:

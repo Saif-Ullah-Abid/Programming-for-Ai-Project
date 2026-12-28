@@ -1,3 +1,4 @@
+# This page filters and displays records. core/reports.py calculates totals and builds files.
 from datetime import date
 
 import numpy as np
@@ -14,6 +15,7 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
     period = st.segmented_control(
         "Period", ["Day", "Month", "All"], required=True, default="Day", key="period", size="large"
     )
+    # SQLite dates start with YYYY-MM-DD. Use YYYY-MM for a month or an empty string for all.
     prefix = ""
     if period == "Day":
         day = st.date_input("Class date", value=date.today(), width=180)
@@ -23,6 +25,7 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
             {day[:7] for day in book.records().Date} | {date.today().strftime("%Y-%m")}, reverse=True
         )
         prefix = st.selectbox("Month", months, width=150)
+    # Start with the chosen dates, then narrow the rows by lesson and roll number.
     rows = book.records(prefix)
     lesson = st.selectbox(
         "Lesson", sorted(rows.Lesson.unique()), index=None, placeholder="All lessons", width=220
@@ -44,6 +47,7 @@ if rows.empty:
     st.info("No attendance records for this selection. Try another date or choose All.")
     st.stop()
 
+# The table, percentages and downloads all use these same filtered rows.
 totals = summary(rows)
 present = int(rows.Status.eq("Present").sum())
 with st.grid(4):
@@ -106,6 +110,7 @@ elif view == "By student":
 else:
     with st.card("Check-ins by date", icon=":material/bar_chart:"):
         trend(rows)
+    # Manual and unmarked rows have no distance, so leave them out of the face statistics.
     values = rows.Distance.dropna().to_numpy(dtype=float)
     if values.size:
         with st.card("Accepted face matches", icon=":material/insights:"):

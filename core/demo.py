@@ -33,11 +33,13 @@ def photos():
 
 def sample_class(references):
     book = Register()
+    # A fixed seed gives the same starting attendance each time the demo is reset.
     rng = Random(212)
     for i, name in enumerate(NAMES):
         book.add(Student(f"AI-{101 + i}", name), references[i] if i < 2 else None)
 
     today = date.today()
+    # The first number is today's check-ins. Each later number goes back one day.
     for offset, count in enumerate([7, 10, 8, 11, 9, 12, 10, 7, 9, 11, 8]):
         day = today - timedelta(days=offset)
         book.open_lesson(DEFAULT_LESSON, day)

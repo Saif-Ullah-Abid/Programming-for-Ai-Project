@@ -37,6 +37,7 @@ def results_panel(results):
         st.markdown(f"**{count} present** in this lesson")
 
 
+# While the camera runs, refresh just this part of the screen every 0.4 seconds.
 @st.fragment(run_every=0.4)
 def live_feed():
     if not state.running:
@@ -49,6 +50,7 @@ def live_feed():
         stop_camera()
         state.camera_error = True
         st.rerun()
+    # OpenCV reads blue first. The face model expects red first.
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     frame, results = scan(rgb, book, lesson, state.limit, state.minutes, live=True)
     left, right = st.columns([1.85, 1])
@@ -77,6 +79,7 @@ if rows.empty:
         st.rerun()
     st.stop()
 if len(rows) < len(roster):
+    # Include students added after the instructor opened today's lesson.
     book.open_lesson(lesson, today)
     rows = book.records(today.isoformat(), lesson)
 
@@ -164,6 +167,7 @@ else:
         )
     with right:
         if clicked:
+            # The sample, snapshot and upload all use the same recognition and attendance rules.
             image, results = scan(rgb, book, lesson, state.limit, state.minutes)
             slot.image(
                 image,

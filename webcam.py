@@ -37,6 +37,7 @@ def main():
             if cv2.waitKey(1) & 255 in (ord("q"), 27):
                 break
     finally:
+        # Free the camera even when a frame fails or the user closes the scanner.
         camera.release()
         cv2.destroyAllWindows()
 

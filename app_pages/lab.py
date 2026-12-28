@@ -15,6 +15,7 @@ def experiment():
     references = [("AI-101", "Haris Malik", a), ("AI-102", "Noor Sami", b)]
     points = []
     for _, vector in detect(resize(group)):
+        # An infinite cutoff keeps the closest name even for a visitor. The slider decides later.
         match, distance = nearest(references, vector, math.inf)
         points.append((match[1], distance))
     return group, points
@@ -36,6 +37,7 @@ with right.card(
     caption="From left to right  ·  smaller is closer",
 ):
     for actual, (candidate, distance) in zip(["Haris Malik", "Noor Sami", "Visitor"], points):
+        # Changing the slider reuses the distances and never writes attendance.
         answer = candidate if distance <= trial else "Unknown"
         correct = answer == ("Unknown" if actual == "Visitor" else actual)
         st.markdown(f"**{actual}**   →   {answer}")

@@ -1,3 +1,4 @@
+# The form collects a student's details. Student validates them and Register saves them.
 import streamlit as st
 
 from core.register import Student
@@ -32,6 +33,7 @@ if action != "Add student":
     )
     current = roster[roster.roll == selected].iloc[0].to_dict()
 
+# Removing just the face keeps the student and their previous attendance.
 if action == "Remove face":
     st.write(
         "This clears the stored face vector. Attendance history stays on file and future check-ins are manual."
@@ -99,6 +101,7 @@ else:
     if save:
         try:
             student = Student(roll, name, section, email)
+            # A manual profile needs no portrait. An edit can also keep the existing one.
             vector = None
             if source != skip:
                 if not photo or not agreed:
@@ -106,11 +109,13 @@ else:
                         "Provide a portrait and confirm permission, or choose the option without a new portrait."
                     )
                 vector = enroll(read_photo(photo))
+                # Compare with other rolls only, so a student can update their own portrait.
                 others = [face for face in book.faces() if face[0] != student.roll]
                 match, _ = nearest(others, vector, 0.52)
                 if match:
                     raise ValueError(f"Portrait resembles {match[0]}. Check the student before saving.")
             book.add(student, vector, replace=edit)
+            # A new widget key clears the previous student's uploaded photo.
             state.revision = state.get("revision", 0) + 1
             state.saved = f"Saved {student.name} ({student.roll})."
             st.rerun()

@@ -7,6 +7,7 @@ from core.reports import daily
 
 
 def banner(present, total):
+    # Replace the placeholders in the dashboard graphic with today's counts.
     rate = round(present * 100 / total) if total else 0
     svg = (ROOT / "assets/summary.svg").read_text()
     numbers = {"rate": rate, "present": present, "waiting": total - present, "total": total}
@@ -20,6 +21,7 @@ def banner(present, total):
 
 
 def trend(rows):
+    # Show the ten most recent class dates with short month-day labels.
     days = daily(rows).tail(10).copy()
     days["Date"] = days.Date.str.slice(5)
     st.echarts_chart(

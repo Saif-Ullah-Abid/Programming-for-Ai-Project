@@ -10,7 +10,9 @@ from core.register import DEFAULT_LESSON, classroom
 
 st.set_page_config(layout="wide", page_icon=":material/center_focus_strong:")
 st.logo("assets/logo.svg", size=41, icon_image="assets/icon.svg")
+# Streamlit reruns this file after a click. Session state keeps this tab's register and settings.
 state = st.session_state
+# Each menu item points to the Python file that draws that page.
 page = st.navigation(
     {
         "Classroom": [
@@ -58,6 +60,7 @@ def references():
 
 
 with st.sidebar:
+    # Every page uses state.book. Demo mode keeps its own temporary register in memory.
     demo = st.toggle("Demo mode", value=True, key="demo")
     if demo:
         st.caption("Sample data · this tab only")
@@ -99,4 +102,5 @@ if state.get("context") != context:
     stop_camera()
     state.pop("camera_error", None)
     state.context = context
+# Run only the page selected in the sidebar.
 page.run()
