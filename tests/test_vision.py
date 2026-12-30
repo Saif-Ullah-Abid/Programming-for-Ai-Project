@@ -1,12 +1,13 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from io import BytesIO
 
 import numpy as np
 
-from core.demo import demo_faces, photos, sample_class
-from core.register import DEFAULT_LESSON
-from core.vision import enroll, nearest, read_photo, scan
+from core.hadia_register import DEFAULT_LESSON
+from core.izaz_demo import demo_faces, photos, sample_class
+from core.saif_vision import enroll, nearest, read_photo, scan
 
 
 class VisionTests(unittest.TestCase):
@@ -37,13 +38,21 @@ class VisionTests(unittest.TestCase):
         self.addCleanup(book.db.close)
         self.assertEqual([len(v) for v in self.references], [128, 128])
         _, results = scan(self.group, book, DEFAULT_LESSON)
-        self.assertEqual([r.name for r in results], ["Haris Malik", "Noor Sami", "Unknown"])
+        self.assertEqual([r.name for r in results], ["Haris Malik", "Zain Ahmed", "Unknown"])
         self.assertEqual([r.status for r in results], ["Recorded", "Recorded", "Unknown"])
         _, again = scan(self.group, book, DEFAULT_LESSON)
         self.assertEqual([r.status for r in again], ["Cooldown", "Cooldown", "Unknown"])
         rows = book.records(date.today().isoformat())
         self.assertEqual((rows.Status == "Present").sum(), 9)
         self.assertEqual(rows.Distance.count(), 2)
+
+    def test_two_tabs_use_the_same_model_safely(self):
+        from core.saif_vision import detect, resize
+
+        images = [resize(self.group, width) for width in (560, 840, 560, 840)]
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(detect, images))
+        self.assertEqual([len(faces) for faces in results], [3, 3, 3, 3])
 
     def test_blank_frame(self):
         book = sample_class(self.references)

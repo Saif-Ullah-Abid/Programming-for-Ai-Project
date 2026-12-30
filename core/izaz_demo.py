@@ -3,12 +3,13 @@
 from datetime import date, datetime, time, timedelta
 from random import Random
 
-from core.register import DEFAULT_LESSON, ROOT, Register, Student
-from core.vision import enroll, read_photo
+from core.hadia_register import DEFAULT_LESSON, ROOT, Register
+from core.izaz_student import Student
+from core.saif_vision import enroll, read_photo
 
 NAMES = [
     "Haris Malik",
-    "Noor Sami",
+    "Zain Ahmed",
     "Maha Ali",
     "Umer Riaz",
     "Areeba Khan",

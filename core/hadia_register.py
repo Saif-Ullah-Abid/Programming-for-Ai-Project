@@ -1,40 +1,45 @@
 """One register per class date and lesson, stored in SQLite."""
 
 import json
-import re
 import sqlite3
 import weakref
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from core.izaz_student import Student
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LESSON = "COMP-212L Lab"
 
 
-@dataclass
-class Student:
-    # Python builds the constructor from these four fields.
-    roll: str
-    name: str
-    section: str = "BS AI - Yellow"
-    email: str = ""
+@dataclass(frozen=True)
+class Window:
+    """Today's local clock times in 24-hour HH:MM format."""
+
+    opens: str
+    late: str
+    closes: str
 
     def __post_init__(self):
-        # This runs automatically after Student(...) so " ai-101 " and "AI-101" share one roll.
-        self.roll = self.roll.strip().upper()
-        self.name = " ".join(self.name.split())
-        self.section = self.section.strip()
-        self.email = self.email.strip()
-        if not re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,29}", self.roll):
-            raise ValueError("Use a roll number like AI-105, starting with a letter or digit.")
-        if not self.name or not self.name[0].isalpha() or not self.section:
-            raise ValueError("Enter a name starting with a letter and a section.")
-        if self.email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email):
-            raise ValueError("Check the email address or leave it empty.")
+        for value in (self.opens, self.late, self.closes):
+            if datetime.strptime(value, "%H:%M").strftime("%H:%M") != value:
+                raise ValueError("Use HH:MM for each time.")
+        if not self.opens < self.late < self.closes:
+            raise ValueError("Choose opening, late and closing times in that order on the same day.")
+
+    def phase(self, now):
+        clock = now.strftime("%H:%M")
+        if clock < self.opens:
+            return "Scheduled"
+        if clock < self.late:
+            return "On time"
+        if clock < self.closes:
+            return "Late"
+        return "Closed"
 
 
 class Register:
@@ -51,10 +56,37 @@ class Register:
             );
             CREATE TABLE IF NOT EXISTS attendance (
                 day TEXT, lesson TEXT COLLATE NOCASE, roll TEXT REFERENCES students(roll)
-                ON DELETE CASCADE, marked_at TEXT, source TEXT, distance REAL,
+                ON DELETE CASCADE, marked_at TEXT, source TEXT, distance REAL, is_late INTEGER DEFAULT 0,
                 PRIMARY KEY (day, lesson, roll)
             );
+            CREATE TABLE IF NOT EXISTS windows (
+                day TEXT, lesson TEXT COLLATE NOCASE, opens TEXT, late TEXT, closes TEXT,
+                PRIMARY KEY (day, lesson)
+            );
         """)
+        # Keep existing registers usable when upgrading from the untimed version.
+        columns = [row[1] for row in self.db.execute("PRAGMA table_info(attendance)")]
+        if "is_late" not in columns:
+            self.db.execute("ALTER TABLE attendance ADD COLUMN is_late INTEGER DEFAULT 0")
+
+    def set_window(self, lesson, day, window):
+        # A new schedule affects future arrivals. The first mark keeps its original status.
+        key = (day.isoformat(), lesson)
+        with self.db:
+            if window is None:
+                self.db.execute("DELETE FROM windows WHERE day=? AND lesson=?", key)
+            else:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO windows VALUES(?, ?, ?, ?, ?)",
+                    (*key, window.opens, window.late, window.closes),
+                )
+
+    def window(self, lesson, day):
+        row = self.db.execute(
+            "SELECT opens, late, closes FROM windows WHERE day=? AND lesson=?",
+            (day.isoformat(), lesson),
+        ).fetchone()
+        return Window(*row) if row else None
 
     def add(self, student: Student, vector=None, *, replace=False):
         encoded = None
@@ -120,17 +152,29 @@ class Register:
     def mark(self, roll, lesson, now, distance=None, cooldown=30):
         # A manual check-in has no face distance. A face match can have distance zero.
         day = now.date().isoformat()
+        window = self.window(lesson, now.date())
+        phase = window.phase(now) if window else "On time"
+        if phase in ("Scheduled", "Closed"):
+            return phase
         source = "Manual" if distance is None else "Face"
         with self.db:
             # Only a row with an empty time can change. Repeated scans keep the first time.
             saved = self.db.execute(
                 """
-                UPDATE attendance SET marked_at=?, source=?, distance=?
+                UPDATE attendance SET marked_at=?, source=?, distance=?, is_late=?
                 WHERE day=? AND lesson=? AND roll=? AND marked_at IS NULL""",
-                (now.isoformat(timespec="seconds"), source, distance, day, lesson, roll),
+                (
+                    now.isoformat(timespec="seconds"),
+                    source,
+                    distance,
+                    phase == "Late",
+                    day,
+                    lesson,
+                    roll,
+                ),
             )
             if saved.rowcount:
-                return "Recorded"
+                return "Late" if phase == "Late" else "Recorded"
             # No row changed. Read the first time to explain why the check-in was skipped.
             row = self.db.execute(
                 "SELECT marked_at FROM attendance WHERE day=? AND lesson=? AND roll=?",
@@ -146,26 +190,36 @@ class Register:
         with self.db:
             self.db.execute(
                 """
-                UPDATE attendance SET marked_at=NULL, source=NULL, distance=NULL
+                UPDATE attendance SET marked_at=NULL, source=NULL, distance=NULL, is_late=0
                 WHERE day=? AND lesson=? AND roll=?""",
                 (day.isoformat(), lesson, roll),
             )
 
-    def records(self, period="", lesson=None):
+    def records(self, period="", lesson=None, *, now=None):
         """Pass YYYY-MM-DD for one day, YYYY-MM for a month, or leave it empty."""
-        # An empty check-in remains Waiting today and becomes Absent on a later day.
+        # A timed lesson closes at the saved minute. Untimed lessons close at midnight.
+        now = now or datetime.now()
         return pd.read_sql_query(
             """
             SELECT day AS Date, lesson AS Lesson, roll AS Roll, name AS Student,
                    section AS Section,
-                   CASE WHEN marked_at IS NOT NULL THEN 'Present'
-                        WHEN day < ? THEN 'Absent' ELSE 'Waiting' END AS Status,
+                   CASE WHEN marked_at IS NOT NULL AND is_late=1 THEN 'Late'
+                        WHEN marked_at IS NOT NULL THEN 'Present'
+                        WHEN day < ? OR (day = ? AND closes <= ?) THEN 'Absent'
+                        ELSE 'Waiting' END AS Status,
                    substr(marked_at,12) AS Time, source AS Method, distance AS Distance
-            FROM attendance JOIN students USING(roll)
+            FROM attendance JOIN students USING(roll) LEFT JOIN windows USING(day,lesson)
             WHERE day LIKE ? AND (? IS NULL OR lesson=?)
             ORDER BY day DESC, marked_at DESC, roll""",
             self.db,
-            params=[date.today().isoformat(), period + "%", lesson, lesson],
+            params=[
+                now.date().isoformat(),
+                now.date().isoformat(),
+                now.strftime("%H:%M"),
+                period + "%",
+                lesson,
+                lesson,
+            ],
         )
 
 

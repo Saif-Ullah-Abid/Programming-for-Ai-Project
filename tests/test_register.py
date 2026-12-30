@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 from openpyxl import load_workbook
 
-from core.register import Register, Student
-from core.reports import csv_bytes, summary, workbook
+from core.hadia_register import Register, Student
+from core.izaz_reports import csv_bytes, summary, workbook
 
 
 class RegisterTests(unittest.TestCase):

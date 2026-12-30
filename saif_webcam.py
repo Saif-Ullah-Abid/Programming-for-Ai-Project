@@ -5,8 +5,8 @@ from datetime import date
 
 import cv2
 
-from core.register import DEFAULT_LESSON, classroom
-from core.vision import scan
+from core.hadia_register import DEFAULT_LESSON, classroom
+from core.saif_vision import scan
 
 
 def main():
@@ -32,8 +32,8 @@ def main():
             image, results = scan(rgb, book, lesson, live=True)
             cv2.imshow("Rollmark | Q to stop", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
             for result in results:
-                if result.status == "Recorded":
-                    print(f"{result.name} checked in.")
+                if result.status in ("Recorded", "Late"):
+                    print(f"{result.name} · {result.status}")
             if cv2.waitKey(1) & 255 in (ord("q"), 27):
                 break
     finally:

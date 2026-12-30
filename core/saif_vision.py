@@ -2,12 +2,16 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from threading import Lock
 
 import cv2
 import face_recognition as fr
 import numpy as np
 from PIL import Image, ImageOps
 from sklearn.metrics.pairwise import euclidean_distances
+
+# Streamlit tabs share dlib's model. Only one tab may use its working memory at a time.
+model_lock = Lock()
 
 
 def read_photo(file):
@@ -35,8 +39,9 @@ def resize(rgb, limit=840):
 def detect(rgb):
     # HOG locates each face. ResNet then describes each crop with 128 numbers.
     # A box is (top, right, bottom, left). Sort by its left edge to match the photo order.
-    boxes = sorted(fr.face_locations(rgb, model="hog"), key=lambda box: box[3])
-    return list(zip(boxes, fr.face_encodings(rgb, boxes)))
+    with model_lock:
+        boxes = sorted(fr.face_locations(rgb, model="hog"), key=lambda box: box[3])
+        return list(zip(boxes, fr.face_encodings(rgb, boxes)))
 
 
 def enroll(rgb):
@@ -77,6 +82,7 @@ class Result:
     name: str
     status: str
     distance: float | None
+    box: tuple = ()
 
 
 def draw(image, box, result):
@@ -109,6 +115,7 @@ def scan(rgb, register, lesson, threshold=0.52, cooldown=30, *, live=False):
             roll, name, _ = match
             status = register.mark(roll, lesson, now, distance, cooldown)
             result = Result(name, status, distance)
+        result.box = box
         draw(image, box, result)
         results.append(result)
     return image, results

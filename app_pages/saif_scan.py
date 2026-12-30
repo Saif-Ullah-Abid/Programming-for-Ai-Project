@@ -2,12 +2,14 @@
 
 from datetime import date, datetime
 
-import cv2
 import streamlit as st
 
-from core.camera import camera, stop_camera
-from core.demo import photos
-from core.vision import read_photo, scan
+from core.hadia_register import Register, Window
+from core.hadia_session import heading, run_session
+from core.hadia_ui import page_title
+from core.izaz_demo import photos
+from core.saif_camera import process_frame, stop_camera
+from core.saif_vision import read_photo, scan
 
 state = st.session_state
 book = state.book
@@ -23,7 +25,7 @@ def results_panel(results):
     ):
         for result in results:
             color = "green" if result.status == "Recorded" else "blue"
-            if result.status == "Unknown":
+            if result.status in ("Unknown", "Late", "Closed", "Scheduled"):
                 color = "orange"
             with st.container(horizontal=True, vertical_alignment="center"):
                 st.markdown(f"**{result.name if result.name != 'Unknown' else 'No match'}**")
@@ -32,43 +34,38 @@ def results_panel(results):
                 st.caption(f"Nearest distance   ·   {result.distance:.3f}")
         if not results:
             st.caption("No faces found yet. Face the camera and move closer.")
-        count = book.records(today.isoformat(), lesson).Status.eq("Present").sum()
+        count = book.records(today.isoformat(), lesson).Status.isin(["Present", "Late"]).sum()
         st.divider(gap="small")
         st.markdown(f"**{count} present** in this lesson")
 
 
-# While the camera runs, refresh just this part of the screen every 0.4 seconds.
-@st.fragment(run_every=0.4)
-def live_feed():
-    if not state.running:
-        return
-    if today != date.today():
-        stop_camera()
-        st.rerun()
-    ok, frame = camera().read()
-    if not ok:
-        stop_camera()
-        state.camera_error = True
-        st.rerun()
-    # OpenCV reads blue first. The face model expects red first.
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    frame, results = scan(rgb, book, lesson, state.limit, state.minutes, live=True)
-    left, right = st.columns([1.85, 1])
-    left.image(
-        frame,
-        alt="Current webcam frame. Each detected face is labelled in scan results.",
-        width="stretch",
-    )
-    with right:
-        results_panel(results)
-
-
-st.title("Take attendance", anchor=False)
+page_title(
+    "Take attendance",
+    __file__,
+    [
+        (
+            "The browser sends one small frame. OpenCV reads the colours and passes it to the scanner.",
+            process_frame,
+        ),
+        (
+            "Each detected face is compared with the enrolled portraits. Unknown faces stay off the register.",
+            scan,
+        ),
+        (
+            "The laptop clock decides whether a check-in is on time, late or outside the session.",
+            Window.phase,
+        ),
+        (
+            "Only the first match for this student, date and lesson can fill the empty check-in time.",
+            Register.mark,
+        ),
+    ],
+)
 st.caption(f"{lesson}   ·   {today:%d %B %Y}   ·   One entry per student, lesson and date")
 roster = book.students()
 if roster.empty:
     st.info("Add students before opening today's lesson.")
-    st.page_link("app_pages/students.py", label="Add a student", icon=":material/person_add:")
+    st.page_link("app_pages/hadia_students.py", label="Add a student", icon=":material/person_add:")
     st.stop()
 
 rows = book.records(today.isoformat(), lesson)
@@ -96,6 +93,13 @@ mode = st.segmented_control(
     on_change=stop_camera,
     size="large",
 )
+window = book.window(lesson, today)
+if window and mode != "Live camera":
+    heading(window, datetime.now())
+    if window.phase(datetime.now()) in ("Scheduled", "Closed"):
+        st.info("Check-ins are outside the saved hours. Use Live camera to review the schedule.")
+        st.stop()
+
 if mode == "Manual":
     with st.card("Review today's register", icon=":material/fact_check:"):
         choice = st.selectbox(
@@ -105,8 +109,8 @@ if mode == "Manual":
             format_func=lambda r: f"{r} · {rows.loc[rows.Roll == r, 'Student'].iloc[0]}",
         )
         row = rows[rows.Roll == choice].iloc[0]
-        if row.Status == "Present":
-            st.write(f"Present at {row.Time} · {row.Method}")
+        if row.Status in ("Present", "Late"):
+            st.write(f"{row.Status} at {row.Time} · {row.Method}")
             if st.button(
                 "Undo check-in",
                 disabled=not st.checkbox(
@@ -126,17 +130,7 @@ if mode == "Manual":
 elif not book.faces():
     st.info("No face profiles yet. Enroll a portrait in Students or use Manual.")
 elif mode == "Live camera":
-    st.caption(
-        "Uses the webcam on the computer running Rollmark. Start only with everyone's permission."
-    )
-    if state.pop("camera_error", False):
-        st.error("Camera unavailable. Check camera permission, close other video apps or try Snapshot.")
-    if state.running:
-        st.button("Stop camera", icon=":material/stop_circle:", on_click=stop_camera, type="primary")
-        live_feed()
-    elif st.button("Start camera", icon=":material/videocam:", type="primary"):
-        state.running = True
-        st.rerun()
+    run_session(rows)
 else:
     left, right = st.columns([1.85, 1])
     with left:

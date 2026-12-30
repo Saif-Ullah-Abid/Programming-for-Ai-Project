@@ -4,9 +4,9 @@ from datetime import date
 
 import streamlit as st
 
-from core.camera import stop_camera
-from core.demo import demo_faces, sample_class
-from core.register import DEFAULT_LESSON, classroom
+from core.hadia_register import DEFAULT_LESSON, classroom
+from core.izaz_demo import demo_faces, sample_class
+from core.saif_camera import stop_camera
 
 st.set_page_config(layout="wide", page_icon=":material/center_focus_strong:")
 st.logo("assets/logo.svg", size=41, icon_image="assets/icon.svg")
@@ -17,19 +17,21 @@ page = st.navigation(
     {
         "Classroom": [
             st.Page(
-                "app_pages/overview.py",
+                "app_pages/hadia_overview.py",
                 title="Overview",
                 icon=":material/dashboard:",
                 help="Today's register and recent check-ins.",
             ),
             st.Page(
-                "app_pages/scan.py",
+                "app_pages/saif_scan.py",
+                url_path="scan",
                 title="Take attendance",
                 icon=":material/center_focus_strong:",
                 help="Scan faces or check a student in manually.",
             ),
             st.Page(
-                "app_pages/students.py",
+                "app_pages/hadia_students.py",
+                url_path="students",
                 title="Students",
                 icon=":material/group:",
                 help="Add students, update portraits and review the class list.",
@@ -37,13 +39,15 @@ page = st.navigation(
         ],
         "Review": [
             st.Page(
-                "app_pages/reports.py",
+                "app_pages/hadia_reports.py",
+                url_path="reports",
                 title="Reports",
                 icon=":material/analytics:",
                 help="Inspect daily and monthly records and download the results.",
             ),
             st.Page(
-                "app_pages/lab.py",
+                "app_pages/saif_lab.py",
+                url_path="lab",
                 title="Match lab",
                 icon=":material/science:",
                 help="Experiment with the face distance cutoff without saving attendance.",

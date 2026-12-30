@@ -24,11 +24,13 @@ If the installation tries to compile dlib, allow several minutes. Check `cmake -
 ## Try the sample class
 
 1. Keep **Demo mode** on. The overview starts at 7 of 12.
-2. Select **Take attendance → Sample group → Scan group**. Haris and Noor check in. The visitor stays unknown. The count becomes 9 of 12.
+2. Select **Take attendance → Sample group → Scan group**. Haris and Zain check in. The visitor stays unknown. The count becomes 9 of 12.
 3. Scan again. The first two results show **Cooldown** and the total stays at 9.
 4. Open **Reports**. Compare the daily register with **By student** and **Trends**. CSV contains all filtered rows. Excel adds two summary sheets.
-5. In **Match lab**, try 0.20, 0.52 and 0.65. Watch the visitor's label. This experiment never writes to SQLite.
+5. In **Match lab**, try 0.15, 0.52 and 0.90. Watch the visitor's label. This experiment never writes to SQLite.
 6. **Reset demo** restores the fictional roster. Refreshing the tab also starts a new demo session.
+
+Each page has a **How it works** button. It opens an explanation, the page filename and the relevant functions with their current line numbers. Expand a function to see its source.
 
 The sample covers today and the preceding ten days. Only two sample students have reference portraits. The rest have simulated manual entries. The top half of `assets/class.png` holds the two reference portraits. The scanner and Match lab use a single group image from `assets/group.png` when available, or the bottom half of `assets/class.png` otherwise. The visitor is never added to the roster.
 
@@ -36,10 +38,27 @@ The sample covers today and the preceding ten days. Only two sample students hav
 
 - Turn **Demo mode** off. Add each student in **Students**. Use one clear front-facing portrait with permission, or choose **Manual only**. Edit can replace a portrait. Remove face preserves attendance. Remove student also deletes the student's history.
 - The roster is shared across lessons. Section is a label. Give separate meetings on the same day different lesson names. In **Take attendance**, open the lesson to include the current roster. Revisiting the scanner adds new students to today's open lesson. Earlier dates are left alone.
-- Select **Live camera** for the webcam attached to the machine running Python. Click **Start camera**, then **Stop camera** when finished. Use **Snapshot** for a browser photo or **Upload** for a JPG or PNG. Only scan people who have agreed. Close any other camera app first.
-- Review the **Manual** list with the instructor. Undo an incorrect check-in before re-marking. Rows still waiting after midnight are reported as absent. Time follows the computer's local clock.
+- Select **Live camera** in a browser at the local Streamlit address. Click **Start camera**, allow camera access and leave the tab open. The camera automatically recognises faces until stopped. Use **Snapshot** for a browser photo or **Upload** for a JPG or PNG. Only scan people who have agreed. Close any other camera app first.
+- Review the **Manual** list with the instructor. Undo an incorrect check-in before re-marking. A remaining empty check-in becomes absent at closing time or at midnight for an untimed lesson. Time follows the computer's local clock.
 - The default cutoff is 0.52. A smaller number is stricter. For 30 minutes, repeat detections report Cooldown. Later detections report Already present. Both preserve the first time. Use the sidebar for settings.
-- The optional `python webcam.py` runs a separate OpenCV window against the **local classroom**, using the same rules and default settings. Use `--lesson "Lab B"` or `--camera 1` if needed. Press Q or Escape to exit. Stop the dashboard camera before starting it.
+- The optional `python saif_webcam.py` runs a separate OpenCV window against the **local classroom**, using the same rules and default settings. Use `--lesson "Lab B"` or `--camera 1` if needed. Press Q or Escape to exit. Stop the dashboard camera before starting it.
+
+## Timed attendance
+
+In **Take attendance → Live camera**, enable **Set attendance times**. The times use the laptop clock on the current date. Set them in increasing order. For a 9 am lab, a typical schedule is as follows.
+
+| Time | Result |
+| --- | --- |
+| Before 09:00 | Scheduled. Keep the tab open. The camera waits. |
+| 09:00 through 09:09 | Each first check-in is Present. |
+| 09:10 through 09:29 | Each new arrival is Late and counts toward attendance. |
+| From 09:30 | The camera stops. Missing check-ins become Absent. |
+
+Click **Schedule camera** for a future start, or **Start camera** to begin now. The arrival log lists each student's first check-in, time and status. Repeated faces preserve the original time. These rules also apply to uploads, manual check-ins and the optional desktop scanner. Only the browser preview starts and stops on the timer.
+
+Stopping the preview or leaving the page keeps the saved hours. Reopen Live camera to restart. For a correction outside the window, set new hours or switch off the timer and start an untimed session. Previously saved arrivals retain their original status. Use a different lesson name for another meeting.
+
+The browser plays video directly. Python checks one small JPEG at a time. Labels can trail a moving face. Give each person time to appear in the arrival log, and verify the name. Camera access requires localhost or a secure browser context. Use **Snapshot** or **Manual** if the feed is unavailable.
 
 ## Data and limits
 
@@ -47,18 +66,18 @@ The demo lives in memory. Classroom data is stored in `data/classroom.sqlite` an
 
 Use the app on a trusted laptop. There is no login, database encryption or liveness check. A photograph could be accepted. Poor light, small faces, similar faces and pose changes can cause mistakes. Verify results manually before using them for any decision. The sample is a functional test, not a recognition accuracy study.
 
-## Project structure
+## Source map
 
-| File | Responsibility |
-| --- | --- |
-| `app.py` | Navigation, demo switch and recognition settings |
-| `app_pages/` | One short script for each screen |
-| `core/vision.py` | Quality checks, HOG detection, 128-value vectors, distance and labels |
-| `core/register.py` | Student validation, roster, attendance rules and SQL |
-| `core/reports.py` | Student rates, daily counts, distances, CSV and Excel |
-| `core/demo.py` | Reproducible sample attendance and portrait inputs |
-| `core/camera.py` and `core/ui.py` | Camera lifetime and shared displays |
-| `webcam.py` | Optional desktop scanner |
-| `tests/` | Register, face recognition and dashboard tests |
+The first names in filenames indicate the areas assigned in the proposal. The shared entry point is `app.py`. Each screen is under `app_pages/`. The main application logic is under `core/`.
 
-Run `python -m unittest discover -s tests -v` in the activated environment. Tests use the supplied sample images, a simulated webcam and temporary databases. No physical camera or existing classroom data is needed.
+| Area | Files | Responsibility |
+| --- | --- | --- |
+| Shared | `app.py` | Navigation, class selection, recognition settings |
+| Saif | `saif_vision.py`, `saif_camera.py`, `saif_preview.js` | Detection, encoding, matching, video preview |
+| Saif | `saif_scan.py`, `saif_lab.py`, `saif_webcam.py` | Attendance inputs, threshold trials and optional desktop scanner |
+| Izaz | `izaz_student.py`, `izaz_demo.py` | Student validation and sample records |
+| Izaz | `izaz_reports.py` | Attendance rates, late totals, daily trends, CSV and Excel |
+| Hadia | `hadia_register.py`, `hadia_session.py` | SQLite, saved time windows, automatic attendance and arrival log |
+| Hadia | `hadia_ui.py`, `hadia_overview.py`, `hadia_reports.py`, `hadia_students.py` | Shared controls, dashboard, report filters and registration |
+
+Run `python -m unittest discover -s tests -v` in the activated environment. The tests use temporary registers, sample portraits and simulated camera input. They do not open a physical webcam or change a classroom register.

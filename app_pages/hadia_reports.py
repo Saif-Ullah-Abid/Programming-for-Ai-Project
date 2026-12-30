@@ -1,15 +1,35 @@
-# This page filters and displays records. core/reports.py calculates totals and builds files.
+# This page filters and displays records. core/izaz_reports.py calculates totals and builds files.
 from datetime import date
 
 import numpy as np
 import streamlit as st
 
-from core.reports import csv_bytes, distance_plot, summary, workbook
-from core.ui import table, trend
+from core.hadia_register import Register
+from core.hadia_ui import page_title, table, trend
+from core.izaz_reports import count_arrivals, csv_bytes, distance_plot, summary, workbook
 
 state = st.session_state
 book = state.book
-st.title("Reports", anchor=False)
+page_title(
+    "Reports",
+    __file__,
+    [
+        (
+            "On-time and late arrivals each add one check-in. Only a late arrival also adds one to Late.",
+            count_arrivals,
+        ),
+        (
+            "The selected date or month filters SQLite rows. An empty check-in becomes absent when the session closes.",
+            Register.records,
+        ),
+        (
+            "Pandas counts each student’s attended lessons, including late arrivals, then divides by eligible lessons.",
+            summary,
+        ),
+        ("One filtered register supplies the CSV file.", csv_bytes),
+        ("The workbook adds one sheet per summary and freezes the header row.", workbook),
+    ],
+)
 st.caption("Review attendance records and export the filtered register.")
 with st.container(horizontal=True, vertical_alignment="bottom"):
     period = st.segmented_control(
@@ -49,8 +69,8 @@ if rows.empty:
 
 # The table, percentages and downloads all use these same filtered rows.
 totals = summary(rows)
-present = int(rows.Status.eq("Present").sum())
-with st.grid(4):
+present = int(rows.Status.isin(["Present", "Late"]).sum())
+with st.grid(5, min_column_width=156):
     st.metric(
         "Lessons",
         len(rows[["Date", "Lesson"]].drop_duplicates()),
@@ -58,13 +78,12 @@ with st.grid(4):
         border=True,
     )
     st.metric("Check-ins", present, icon=":material/check_circle:", border=True)
-    st.metric(
-        "Waiting today", int(rows.Status.eq("Waiting").sum()), icon=":material/schedule:", border=True
-    )
-    st.metric(
-        "Attendance so far", f"{present / len(rows):.1%}", icon=":material/query_stats:", border=True
-    )
+    st.metric("Waiting", int(rows.Status.eq("Waiting").sum()), icon=":material/schedule:", border=True)
+    st.metric("Attendance", f"{present / len(rows):.1%}", icon=":material/query_stats:", border=True)
 
+    st.metric(
+        "Late arrivals", int(rows.Status.eq("Late").sum()), icon=":material/more_time:", border=True
+    )
 with st.container(horizontal=True, vertical_alignment="center"):
     view = st.segmented_control(
         "View",
@@ -124,6 +143,6 @@ else:
     else:
         st.caption("Scan a face to see distance statistics. Manual entries have no distance.")
 st.caption(
-    "Each roster place counts once per lesson. Waiting counts toward the total and becomes absent the next day."
+    "Check-ins include late arrivals. Waiting becomes absent at the closing time or at midnight for untimed lessons."
 )
 st.caption("CSV contains the filtered register. Excel also includes summaries by student and date.")

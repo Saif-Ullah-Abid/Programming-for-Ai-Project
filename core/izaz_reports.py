@@ -8,23 +8,32 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 
+def count_arrivals(rows):
+    # Convert each attendance status to a 1 or a 0. Late students still attended.
+    return rows.assign(
+        Present=rows.Status.isin(["Present", "Late"]).astype(int),
+        Late=rows.Status.eq("Late").astype(int),
+    )
+
+
 def summary(rows):
-    # Give each check-in 1 and each waiting or absent row 0.
-    totals = rows.assign(Present=rows.Status.eq("Present").astype(int))
+    totals = count_arrivals(rows)
     # For each student, sum adds the 1s and size counts all eligible lessons.
     result = totals.groupby(["Roll", "Student"], as_index=False).agg(
-        Present=("Present", "sum"), Lessons=("Lesson", "size")
+        Present=("Present", "sum"), Lessons=("Lesson", "size"), Late=("Late", "sum")
     )
     result["Rate"] = (100 * result.Present / result.Lessons).round(1)
-    return result.sort_values(["Rate", "Roll"])
+    return result[["Roll", "Student", "Present", "Lessons", "Rate", "Late"]].sort_values(
+        ["Rate", "Roll"]
+    )
 
 
 def daily(rows):
     # Group the same records by date for the chart and the By day sheet.
     return (
-        rows.assign(Present=rows.Status.eq("Present").astype(int))
+        count_arrivals(rows)
         .groupby("Date", as_index=False)
-        .agg(Present=("Present", "sum"), Seats=("Roll", "size"))
+        .agg(Present=("Present", "sum"), Seats=("Roll", "size"), Late=("Late", "sum"))
     )
 
 

@@ -1,13 +1,26 @@
 # The form collects a student's details. Student validates them and Register saves them.
 import streamlit as st
 
-from core.register import Student
-from core.vision import enroll, nearest, read_photo
+from core.hadia_register import Register
+from core.hadia_ui import page_title
+from core.izaz_student import Student
+from core.saif_vision import enroll, nearest, read_photo
 
 state = st.session_state
 book = state.book
 roster = book.students()
-st.title("Students", anchor=False)
+page_title(
+    "Students",
+    __file__,
+    [
+        ("A student object checks the roll number, name and optional email before saving.", Student),
+        ("One clear portrait becomes 128 numbers that describe the face.", enroll),
+        (
+            "SQLite keeps the profile and optional vector. Manual enrolment needs no portrait.",
+            Register.add,
+        ),
+    ],
+)
 st.caption(
     "One roster for all lessons. Portraits are converted to vectors and the original photos are discarded after use."
 )
@@ -111,7 +124,8 @@ else:
                 vector = enroll(read_photo(photo))
                 # Compare with other rolls only, so a student can update their own portrait.
                 others = [face for face in book.faces() if face[0] != student.roll]
-                match, _ = nearest(others, vector, 0.52)
+                # Block only close duplicates. Two different students can look similar.
+                match, _ = nearest(others, vector, 0.40)
                 if match:
                     raise ValueError(f"Portrait resembles {match[0]}. Check the student before saving.")
             book.add(student, vector, replace=edit)
