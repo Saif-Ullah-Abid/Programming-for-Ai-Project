@@ -3,7 +3,17 @@
 **AI-Powered Automated Facial Recognition Attendance System**
 COMP-212L · Programming for AI Lab · BS AI Yellow · PAF-IAST
 
-Rollmark takes attendance for one class on a local computer. It recognises enrolled faces, leaves visitors unmarked and lets the instructor correct the register. The sample class runs without a webcam.
+Rollmark records the first arrival for each student in a lesson. It recognises enrolled faces, flags late arrivals and lets the instructor review or correct the register. The sample class runs without a webcam.
+
+**[Try the browser demo](https://rollmark-attendance.vercel.app/)** · [Run the Python project](#run-the-app) · [Find the code](#source-map)
+
+This repository contains the **Python, Streamlit and SQLite** project. Start with [app.py](app.py). The optional browser demo runs JavaScript recognition on the device and stores its own class in that browser. The two editions do not share attendance records.
+
+## Quick demonstration
+
+Open **Take attendance → Sample group → Scan group**. Haris and Zain should check in, the third face should remain unknown, and the count should rise from 7 to 9 of 12. Scan again to see the duplicate check. Open **Reports** to confirm 75% attendance.
+
+For the exact images and distances in the report, use the submitted ZIP. The repository includes a separate sample image that exercises the same Python code.
 
 ## Run the app
 
@@ -21,14 +31,13 @@ In Windows PowerShell use `py -m venv .venv` and `.venv\Scripts\Activate.ps1` fo
 
 If the installation tries to compile dlib, allow several minutes. Check `cmake --version` and your C++ compiler if the build fails. The models package still imports `pkg_resources`, so keep the setuptools bound in requirements.txt. A deprecation warning from that package can appear on startup.
 
-## Try the sample class
+## Explore the sample class
 
-1. Keep **Demo mode** on. The overview starts at 7 of 12.
-2. Select **Take attendance → Sample group → Scan group**. Haris and Zain check in. The visitor stays unknown. The count becomes 9 of 12.
-3. Scan again. The first two results show **Cooldown** and the total stays at 9.
-4. Open **Reports**. Compare the daily register with **By student** and **Trends**. CSV contains all filtered rows. Excel adds two summary sheets.
-5. In **Match lab**, try 0.15, 0.52 and 0.90. Watch the visitor's label. This experiment never writes to SQLite.
-6. **Reset demo** restores the fictional roster. Refreshing the tab also starts a new demo session.
+After the first scan, try these checks with **Demo mode** on.
+
+1. Open **Reports**. Compare the daily register with **By student** and **Trends**. CSV contains all filtered rows. Excel adds two summary sheets.
+2. In **Match lab**, try 0.15, 0.52 and 0.90. Watch the visitor's label. This experiment never writes to SQLite.
+3. **Reset demo** restores the sample roster. Refreshing the tab also starts a new demo session.
 
 Each page has a **How it works** button. It opens an explanation, the page filename and the relevant functions with their current line numbers. Expand a function to see its source.
 
